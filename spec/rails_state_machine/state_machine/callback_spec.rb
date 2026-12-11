@@ -87,4 +87,36 @@ describe RailsStateMachine::StateMachine do
 
   end
 
+  describe 'saving again after validation refused an event' do
+    subject(:parcel) { Parcel.create! }
+
+    before do
+      parcel.pack # refused: a filled parcel needs a weight
+      parcel.callbacks.clear
+    end
+
+    it 'does not run the callbacks of the refused event when saving without it' do
+      parcel.state_event = nil
+
+      expect(parcel.save).to eq(true)
+
+      expect(parcel.reload.state).to eq('empty')
+      expect(parcel.callbacks.grep(/for pack \(/)).to eq([])
+    end
+
+    it 'runs the callbacks of the event once when saving with it again' do
+      parcel.weight = 1
+
+      expect(parcel.save).to eq(true)
+
+      expect(parcel.reload.state).to eq('filled')
+      expect(parcel.callbacks.grep(/for pack \(/)).to eq([
+        'before_validation for pack (state machine)',
+        'before_save for pack (state machine)',
+        'after_save for pack (state machine)',
+        'after_commit for pack (state machine)'
+      ])
+    end
+  end
+
 end

@@ -73,7 +73,6 @@ describe RailsStateMachine::StateMachine do
       expect(ticket.errors[:state_event]).to contain_exactly('is invalid')
 
       ticket.state_event = nil
-      ticket.closing_forbidden = false
       expect(ticket.save).to eq(true)
 
       expect(ticket.reload.state).to eq('open')

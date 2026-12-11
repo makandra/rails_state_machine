@@ -25,7 +25,7 @@ module RailsStateMachine
       if @next_event
         self.state = @state_before_state_event
         self.state_event = @next_event.name
-        @may_method_warning = nil
+        @next_event = nil
       end
     end
 
