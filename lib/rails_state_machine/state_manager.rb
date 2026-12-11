@@ -25,6 +25,7 @@ module RailsStateMachine
       if @next_event
         self.state = @state_before_state_event
         self.state_event = @next_event.name
+        @next_event = nil
       end
     end
 
@@ -50,16 +51,45 @@ module RailsStateMachine
 
     def transition_to(event_name)
       if transition_allowed_for?(event_name)
+        # An override of may_<event>? that validates the record would otherwise take the event again, endlessly.
+        self.state_event = nil
+        # Must run before the state changes, or every `... && super` override would answer false.
+        @may_method_warning = may_method_warning(event_name)
         self.state_before_state_event = source_state
         event = @state_machine.find_event(event_name)
         self.state = event.future_state_name(state).to_s
-        self.state_event = nil
         @next_event = event
 
         true
       else
         false
       end
+    end
+
+    def warn_if_may_method_refused
+      RailsStateMachine.deprecator.warn(@may_method_warning) if @may_method_warning
+    end
+
+    private
+
+    # Without an override, may_<event>? repeats the from: check that has just passed,
+    # so only an override can refuse here.
+    def may_method_warning(event_name)
+      may_method = "#{@record.class.name}#may_#{event_name}?"
+
+      unless @record.public_send(:"may_#{event_name}?")
+        "#{may_method} returned false while taking the #{event_name} event. " \
+          "rails_state_machine 3.x ignores this and only checks the event's from: states. " \
+          "Starting with rails_state_machine 4.0, the transition will be refused. " \
+          "If the condition must hold, also check it in the event's before_validation block. " \
+          "If the transition is wanted here, make #{may_method} return true."
+      end
+    rescue StandardError => e
+      # Only the exception class: messages of older Rubies may contain the record's #inspect.
+      "#{may_method} raised #{e.class} while taking the #{event_name} event. " \
+        "rails_state_machine 3.x ignores this. " \
+        "Starting with rails_state_machine 4.0, the error will no longer be rescued, so taking the event will fail. " \
+        "Make #{may_method} work wherever the event is taken."
     end
   end
 end

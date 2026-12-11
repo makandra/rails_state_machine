@@ -71,7 +71,7 @@ A model instance offers these state machine methods:
 - `<state_name>?` to find out if this is the current state.
 - `<event_name>` call an event and transition into a new state. The record will be `save`d, if valid.
 - `<event_name>!` call an event and transition into a new state. Calls `save!` to save the record.
-- `may_<event_name>?` to find out if an event transition could be taken. Note that this will not validate if the model is valid afterwards.
+- `may_<event_name>?` to find out if an event transition could be taken. Note that this will not validate if the model is valid afterwards. Read [Restricting events](#restricting-events) before you override it.
 - `<state_name>_event=` to set the event the record tries to call on save. If the event is invalid, an `:invalid` error on the `<state_name>_event` is set. Commonly used for forms where the controller takes a "<state_name>_event" param and saves.
 - `<state_name>_event` to get the name of the event that will be called
 
@@ -117,6 +117,41 @@ event :request_review do
    # this callback is chained with existing `after_commit` callbacks of the model
   end
 end
+```
+
+## Restricting events
+
+You may override `may_<event_name>?`, e.g. to show a button only to some users:
+
+```ruby
+def may_approve?
+  Current.user&.admin? && super
+end
+```
+
+In version 3.x, this only changes what `may_approve?` returns. Taking the event (`approve`, `approve!` or saving with `state_event: 'approve'`) still only checks the event's `from:` states. Users who may submit a `state_event` param can take the event even if your view hides the button.
+
+If a condition must hold whenever the event is taken, check it in the event's `before_validation` callback:
+
+```ruby
+event :approve do
+  transitions from: :review_pending, to: :approved
+
+  before_validation do
+    errors.add(:state_event, :invalid) unless Current.user&.admin?
+  end
+end
+```
+
+Starting with version 4.0, taking an event will also check an overridden `may_<event_name>?` and refuse the transition if it returns false. Until then, rails_state_machine prints a deprecation warning when a transition is saved although the overridden `may_<event_name>?` returned false or raised an error.
+
+### Deprecation warnings
+
+Deprecation warnings go to `RailsStateMachine.deprecator`, an `ActiveSupport::Deprecation` that prints to stderr by default. You can configure it, e.g. in an initializer:
+
+```ruby
+RailsStateMachine.deprecator.behavior = [:log, :notify] # Rails log, plus a "deprecation.rails_state_machine" notification
+RailsStateMachine.deprecator.behavior = :raise # e.g. in your test environment
 ```
 
 ## Other state attributes and multiple state machines on the same model

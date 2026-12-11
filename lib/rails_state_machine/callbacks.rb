@@ -52,6 +52,8 @@ module RailsStateMachine
       }
       state_machine_state_managers.each do |state_manager|
         if (next_event = state_manager.next_event)
+          # Warn only for transitions that passed validation: one that fails validation is refused already.
+          state_manager.warn_if_may_method_refused
           @state_event_callbacks[:before_save] << next_event
           @state_event_callbacks[:after_save] << next_event
           @state_event_callbacks[:after_commit] << next_event
