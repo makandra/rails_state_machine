@@ -6,7 +6,9 @@ This project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html
 ## Unreleased
 
 ### Compatible changes
--
+- Saving a transition now prints a deprecation warning if the model overrides `may_<event_name>?` and that method returned false or raised an error. A transition that fails validation does not warn. The transition is still saved, as before: rails_state_machine 3.x only checks the event's `from:` states. Starting with 4.0, the transition will be refused. To check a condition whenever an event is taken, use the event's `before_validation` callback. See [Restricting events](README.md#restricting-events).
+- Because of this, taking an event now calls the model's `may_<event_name>?` once. An error raised by it is rescued and reported as a deprecation warning.
+- Added `RailsStateMachine.deprecator`. It prints to stderr by default and can be configured like any `ActiveSupport::Deprecation`.
 
 ### Breaking changes
 -

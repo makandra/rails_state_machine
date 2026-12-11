@@ -17,4 +17,8 @@ database.rewrite_schema! do
     t.string :state
   end
 
+  create_table :tickets do |t|
+    t.string :state
+  end
+
 end

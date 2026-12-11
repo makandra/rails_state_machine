@@ -104,3 +104,30 @@ class ParcelContent < ActiveRecord::Base
     state :empty, initial: true
   end
 end
+
+class Ticket < ActiveRecord::Base
+  include RailsStateMachine::Model
+
+  attr_accessor :reopening_allowed, :closing_forbidden
+
+  state_machine do
+    state :open, initial: true
+    state :closed
+
+    event :close do
+      transitions from: :open, to: :closed
+
+      before_validation do
+        errors.add(:state_event, :invalid) if closing_forbidden
+      end
+    end
+
+    event :reopen do
+      transitions from: :closed, to: :open
+    end
+  end
+
+  def may_reopen?
+    reopening_allowed && super
+  end
+end
